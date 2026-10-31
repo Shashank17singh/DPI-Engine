@@ -8,7 +8,6 @@ Uses zero dependencies (struct packing) for portability.
 import logging
 import random
 import struct
-from contextlib import ExitStack
 from dataclasses import dataclass
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
@@ -31,9 +30,7 @@ class PCAPWriter:
 
     def __init__(self, filename: str):
         self.filename = filename
-        with ExitStack() as stack:
-            self.file = stack.enter_context(open(filename, "wb"))
-            self._files = stack.pop_all()
+        self.file = open(filename, "wb")  # noqa: SIM115
         self.timestamp = 1700000000
         self._write_global_header()
 
@@ -63,7 +60,7 @@ class PCAPWriter:
 
     def close(self) -> None:
         """Closes the underlying file descriptor."""
-        self._files.close()
+        self.file.close()
 
 
 class PacketBuilder:
