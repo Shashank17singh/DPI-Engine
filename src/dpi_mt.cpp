@@ -17,6 +17,7 @@
 #include <unordered_set>
 #include <vector>
 
+#include "cli_report.h"
 #include "packet_parser.h"
 #include "pcap_reader.h"
 #include "sni_extractor.h"
@@ -170,6 +171,13 @@ struct Stats {
   }
 };
 
+void stopPacketWorker(atomic<bool> &running, TSQueue<Packet> &queue, thread &worker) {
+  running = false;
+  queue.shutdown();
+  if (worker.joinable())
+    worker.join();
+}
+
 class FastPath {
 public:
   FastPath(int id, Rules *rules, Stats *stats, TSQueue<Packet> *output_queue)
@@ -181,10 +189,7 @@ public:
   }
 
   void stop() {
-    running_ = false;
-    input_queue_.shutdown();
-    if (thread_.joinable())
-      thread_.join();
+    stopPacketWorker(running_, input_queue_, thread_);
   }
 
   TSQueue<Packet> &queue() { return input_queue_; }
@@ -252,32 +257,22 @@ private:
 
   void classifyFlow(Packet &pkt, FlowEntry &flow) {
     
-    if (pkt.tuple.dst_port == 443 && pkt.payload_length > 5) {
-      const uint8_t *payload = pkt.data.data() + pkt.payload_offset;
-      string sni_val;
-      bool has_sni = SNIExtractor::extract(payload, pkt.payload_length, sni_val);
-      if (has_sni) {
-        flow.sni = sni_val;
-        flow.app_type = sniToAppType(sni_val);
+    const auto port = pkt.tuple.dst_port;
+    const bool tls = port == 443 && pkt.payload_length > 5;
+    const bool http = port == 80 && pkt.payload_length > 10;
+    if (tls || http) {
+      const auto *payload = pkt.data.data() + pkt.payload_offset;
+      string host;
+      const bool found = tls ? SNIExtractor::extract(payload, pkt.payload_length, host)
+                             : HTTPHostExtractor::extract(payload, pkt.payload_length, host);
+      if (found) {
+        flow.sni = host;
+        flow.app_type = sniToAppType(host);
         flow.classified = true;
         return;
       }
     }
 
-    
-    if (pkt.tuple.dst_port == 80 && pkt.payload_length > 10) {
-      const uint8_t *payload = pkt.data.data() + pkt.payload_offset;
-      string sni_val;
-      bool has_sni = HTTPHostExtractor::extract(payload, pkt.payload_length, sni_val);
-      if (has_sni) {
-        flow.sni = sni_val;
-        flow.app_type = sniToAppType(sni_val);
-        flow.classified = true;
-        return;
-      }
-    }
-
-    
     if (pkt.tuple.dst_port == 53 || pkt.tuple.src_port == 53) {
       flow.app_type = AppType::DNS;
       flow.classified = true;
@@ -304,10 +299,7 @@ public:
   }
 
   void stop() {
-    running_ = false;
-    input_queue_.shutdown();
-    if (thread_.joinable())
-      thread_.join();
+    stopPacketWorker(running_, input_queue_, thread_);
   }
 
   TSQueue<Packet> &queue() { return input_queue_; }
@@ -558,14 +550,7 @@ private:
     for (const auto& kv : sorted_apps) {
       const auto& app = kv.first;
       const auto& count = kv.second;
-      double pct = total > 0 ? (100.0 * count / total) : 0;
-      int bar = static_cast<int>(pct / 5);
-      string bar_str(bar, '#');
-
-      cout << "║ " << setw(15) << left << appTypeToString(app)
-                << setw(8) << right << count << " " << setw(5)
-                << fixed << setprecision(1) << pct << "% "
-                << setw(20) << left << bar_str << "  ║\n";
+      printAppRow(cout, app, count, total);
     }
 
     cout
@@ -583,25 +568,10 @@ private:
 };
 
 void printUsage(const char *prog) {
-  cout
-      << R"(
-DPI Engine v2.0 - Multi-threaded Deep Packet Inspection
-========================================================
-
-Usage: )"
-      << prog << R"( <input.pcap> <output.pcap> [options]
-
-Options:
-  --block-ip <ip>        Block source IP
-  --block-app <app>      Block application (YouTube, Facebook, etc.)
-  --block-domain <dom>   Block domain (substring match)
-  --lbs <n>              Number of load balancer threads (default: 2)
-  --fps <n>              FP threads per LB (default: 2)
-
-Example:
-  )" << prog
-      << R"( capture.pcap filtered.pcap --block-app YouTube --block-ip 192.168.1.50
-)";
+  printDpiUsage(cout, prog, "DPI Engine v2.0 - Multi-threaded Deep Packet Inspection",
+                "========================================================", "Block source IP",
+                "  --lbs <n>              Number of load balancer threads (default: 2)\n"
+                "  --fps <n>              FP threads per LB (default: 2)\n");
 }
 
 int main(int argc, char *argv[]) {
