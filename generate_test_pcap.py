@@ -9,7 +9,6 @@ import logging
 import random
 import struct
 from dataclasses import dataclass
-from typing import List, Tuple
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
 logger = logging.getLogger(__name__)
@@ -29,9 +28,9 @@ class PCAPWriter:
     VERSION_MAJOR = 2
     VERSION_MINOR = 4
 
-    def __init__(self, filename: str):
+    def __init__(self, filename: str, file):
         self.filename = filename
-        self.file = open(filename, "wb")
+        self.file = file
         self.timestamp = 1700000000
         self._write_global_header()
 
@@ -58,10 +57,6 @@ class PCAPWriter:
         pkt_header = struct.pack("<IIII", ts_sec, ts_usec, len(data), len(data))
         self.file.write(pkt_header)
         self.file.write(data)
-
-    def close(self) -> None:
-        """Closes the underlying file descriptor."""
-        self.file.close()
 
 
 class PacketBuilder:
@@ -183,8 +178,8 @@ class PacketBuilder:
 class TrafficGenerator:
     """Orchestrates the generation of diverse network flows."""
     
-    def __init__(self, output_file: str, client: NetworkEndpoint, gateway_mac: str):
-        self.writer = PCAPWriter(output_file)
+    def __init__(self, writer: PCAPWriter, client: NetworkEndpoint, gateway_mac: str):
+        self.writer = writer
         self.client = client
         self.gateway_mac = gateway_mac
         self.seq_base = 1000
@@ -294,8 +289,6 @@ class TrafficGenerator:
         blocked_ip = "192.168.1.50"
         self.simulate_blocked_traffic(blocked_ip, packet_count=5)
         
-        self.writer.close()
-        
         logger.info(f"Created {self.writer.filename} with synthetic traffic:")
         logger.info(f"  - {len(tls_targets)} TLS handshakes")
         logger.info(f"  - {len(http_targets)} HTTP flows")
@@ -305,12 +298,11 @@ class TrafficGenerator:
 
 def main():
     client = NetworkEndpoint(mac="00:11:22:33:44:55", ip="192.168.1.100")
-    generator = TrafficGenerator(
-        output_file="test_dpi.pcap",
-        client=client,
-        gateway_mac="aa:bb:cc:dd:ee:ff"
-    )
-    generator.generate()
+    filename = "test_dpi.pcap"
+    with open(filename, "wb") as file:
+        writer = PCAPWriter(filename, file)
+        generator = TrafficGenerator(writer, client, "aa:bb:cc:dd:ee:ff")
+        generator.generate()
 
 if __name__ == "__main__":
     main()
