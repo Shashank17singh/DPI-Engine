@@ -187,15 +187,19 @@ class TrafficGenerator:
     def get_next_port(self) -> int:
         return random.randint(49152, 65535)
 
+    def _write_client_syn(self, src_port: int, dst_ip: str, dst_port: int) -> bytes:
+        eth = PacketBuilder.create_ethernet_header(self.client.mac, self.gateway_mac)
+        tcp = PacketBuilder.create_tcp_header(src_port, dst_port, self.seq_base, 0, 0x02)
+        ip = PacketBuilder.create_ip_header(self.client.ip, dst_ip, 6, len(tcp))
+        self.writer.write_packet(eth + ip + tcp)
+        return eth
+
     def simulate_tls_flow(self, dst_ip: str, sni: str, dst_port: int = 443) -> None:
         """Simulates a TCP handshake followed by a TLS Client Hello."""
         src_port = self.get_next_port()
         
         # SYN
-        eth = PacketBuilder.create_ethernet_header(self.client.mac, self.gateway_mac)
-        tcp = PacketBuilder.create_tcp_header(src_port, dst_port, self.seq_base, 0, 0x02)
-        ip = PacketBuilder.create_ip_header(self.client.ip, dst_ip, 6, len(tcp))
-        self.writer.write_packet(eth + ip + tcp)
+        eth = self._write_client_syn(src_port, dst_ip, dst_port)
         
         # SYN-ACK
         tcp = PacketBuilder.create_tcp_header(dst_port, src_port, self.seq_base + 1000, self.seq_base + 1, 0x12)
@@ -221,10 +225,7 @@ class TrafficGenerator:
         """Simulates a TCP SYN followed by an HTTP GET request."""
         src_port = self.get_next_port()
         
-        eth = PacketBuilder.create_ethernet_header(self.client.mac, self.gateway_mac)
-        tcp = PacketBuilder.create_tcp_header(src_port, dst_port, self.seq_base, 0, 0x02)
-        ip = PacketBuilder.create_ip_header(self.client.ip, dst_ip, 6, len(tcp))
-        self.writer.write_packet(eth + ip + tcp)
+        eth = self._write_client_syn(src_port, dst_ip, dst_port)
         
         http_data = PacketBuilder.create_http_request(host)
         tcp = PacketBuilder.create_tcp_header(src_port, dst_port, self.seq_base + 1, 1, 0x18)

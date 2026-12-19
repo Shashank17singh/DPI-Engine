@@ -7,6 +7,7 @@
 #include <unordered_set>
 #include <vector>
 
+#include "cli_report.h"
 #include "packet_parser.h"
 #include "pcap_reader.h"
 #include "sni_extractor.h"
@@ -69,23 +70,8 @@ public:
 };
 
 void printUsage(const char *prog) {
-  cout
-      << R"(
-DPI Engine - Deep Packet Inspection System
-==========================================
-
-Usage: )"
-      << prog << R"( <input.pcap> <output.pcap> [options]
-
-Options:
-  --block-ip <ip>        Block traffic from source IP
-  --block-app <app>      Block application (YouTube, Facebook, etc.)
-  --block-domain <dom>   Block domain (substring match)
-
-Example:
-  )" << prog
-      << R"( capture.pcap filtered.pcap --block-app YouTube --block-ip 192.168.1.50
-)";
+  printDpiUsage(cout, prog, "DPI Engine - Deep Packet Inspection System",
+                "==========================================", "Block traffic from source IP", "");
 }
 
 int main(int argc, char *argv[]) {
@@ -167,50 +153,24 @@ int main(int argc, char *argv[]) {
     flow.bytes += raw.data.size();
 
     
-    if ((flow.app_type == AppType::UNKNOWN ||
-         flow.app_type == AppType::HTTPS) &&
-        flow.sni.empty() && parsed.has_tcp && parsed.dest_port == 443) {
-
-      size_t payload_offset = 14;
-      uint8_t ip_ihl = raw.data[14] & 0x0F;
-      payload_offset += ip_ihl * 4;
-
+    const bool tls = parsed.dest_port == 443 &&
+        (flow.app_type == AppType::UNKNOWN || flow.app_type == AppType::HTTPS);
+    const bool http = parsed.dest_port == 80 &&
+        (flow.app_type == AppType::UNKNOWN || flow.app_type == AppType::HTTP);
+    if ((tls || http) && parsed.has_tcp && flow.sni.empty()) {
+      size_t payload_offset = 14 + (raw.data[14] & 0x0F) * 4;
       if (payload_offset + 12 < raw.data.size()) {
-        uint8_t tcp_offset = (raw.data[payload_offset + 12] >> 4) & 0x0F;
-        payload_offset += tcp_offset * 4;
-
+        payload_offset += ((raw.data[payload_offset + 12] >> 4) & 0x0F) * 4;
         if (payload_offset < raw.data.size()) {
-          size_t payload_len = raw.data.size() - payload_offset;
-          if (payload_len > 5) { 
-            string sni_val;
-            bool has_sni = SNIExtractor::extract(raw.data.data() + payload_offset, payload_len, sni_val);
-            if (has_sni) {
-              flow.sni = sni_val;
-              flow.app_type = sniToAppType(sni_val);
-            }
-          }
-        }
-      }
-    }
-
-    if ((flow.app_type == AppType::UNKNOWN || flow.app_type == AppType::HTTP) &&
-        flow.sni.empty() && parsed.has_tcp && parsed.dest_port == 80) {
-
-      size_t payload_offset = 14;
-      uint8_t ip_ihl = raw.data[14] & 0x0F;
-      payload_offset += ip_ihl * 4;
-
-      if (payload_offset + 12 < raw.data.size()) {
-        uint8_t tcp_offset = (raw.data[payload_offset + 12] >> 4) & 0x0F;
-        payload_offset += tcp_offset * 4;
-
-        if (payload_offset < raw.data.size()) {
-          size_t payload_len = raw.data.size() - payload_offset;
-          string sni_val;
-          bool has_sni = HTTPHostExtractor::extract(raw.data.data() + payload_offset, payload_len, sni_val);
-          if (has_sni) {
-            flow.sni = sni_val;
-            flow.app_type = sniToAppType(sni_val);
+          const auto payload_len = raw.data.size() - payload_offset;
+          const auto *payload = raw.data.data() + payload_offset;
+          string host;
+          const bool found = tls
+              ? payload_len > 5 && SNIExtractor::extract(payload, payload_len, host)
+              : HTTPHostExtractor::extract(payload, payload_len, host);
+          if (found) {
+            flow.sni = host;
+            flow.app_type = sniToAppType(host);
           }
         }
       }
@@ -289,14 +249,7 @@ int main(int argc, char *argv[]) {
   for (const auto& kv : sorted_apps) {
     const auto& app = kv.first;
     const auto& count = kv.second;
-    double pct = 100.0 * count / total_packets;
-    int bar_len = static_cast<int>(pct / 5);
-    string bar(bar_len, '#');
-
-    cout << "║ " << setw(15) << left << appTypeToString(app)
-              << setw(8) << right << count << " " << setw(5)
-              << fixed << setprecision(1) << pct << "% "
-              << setw(20) << left << bar << "  ║\n";
+    printAppRow(cout, app, count, total_packets);
   }
 
   cout
