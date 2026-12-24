@@ -6,9 +6,15 @@ A C++17 packet analyzer that rebuilds TCP and UDP flows from PCAP captures and c
 
 ---
 
+## Verified scope and validation
+
+- **Functional / data scope:** The [flow structures](include/types.h) and C++ engine reconstruct TCP and UDP flows from PCAP files, using TLS SNI and HTTP Host classification and a configurable multithreaded pipeline.
+- **Automated validation:** 1 CTest target passed (the extractor assertion suite, not one individual assertion) ([GitHub Actions run, 2026-12-18](https://github.com/Shashank17singh/DPI-Engine/actions/runs/50376087148), commit `ce8c6b2`). No measured statement or branch coverage percentage was verified.
+- **Measurement limits:** A [synthetic PCAP generator](generate_test_pcap.py) supports functional checks; no reproducible packet-throughput, sustained line-rate, or classification-accuracy benchmark is committed.
+
 ## Overview
 
-DPI Engine is a high-performance deep packet inspection system written in C++17. It ingests standard PCAP packet captures, reconstructs stateful L4 TCP and UDP network flows, and inspects application-layer payloads. By parsing TLS Client Hello handshakes (SNI extraction) and cleartext HTTP Host headers, the engine accurately classifies encrypted HTTPS and web traffic and enforces configurable filtering policies (Drop or Forward) based on destination domain, IP address, or application category.
+DPI Engine is a multithreaded deep packet inspection system written in C++17. It ingests standard PCAP packet captures, reconstructs stateful L4 TCP and UDP network flows, and inspects application-layer payloads. By parsing TLS Client Hello handshakes (SNI extraction) and cleartext HTTP Host headers, the engine accurately classifies encrypted HTTPS and web traffic and enforces configurable filtering policies (Drop or Forward) based on destination domain, IP address, or application category.
 
 To scale across multi-core processors, the engine decouples raw packet I/O from deep flow inspection using a multi-threaded Load Balancer and Fast Path architecture with consistent 5-tuple hashing.
 
