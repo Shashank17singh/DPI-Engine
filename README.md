@@ -4,10 +4,10 @@
 
 **A C++17 deep packet inspection engine that rebuilds TCP and UDP flows from PCAP captures and classifies traffic by TLS SNI and HTTP Host**
 
-![C++17](https://img.shields.io/badge/C%2B%2B17-Engine-00599C?style=for-the-badge&logo=cplusplus&logoColor=white)
-![CMake](https://img.shields.io/badge/CMake-Build-064F8C?style=for-the-badge&logo=cmake&logoColor=white)
-![PCAP](https://img.shields.io/badge/PCAP-Flow%20Parser-4B8BBE?style=for-the-badge&logoColor=white)
-![TLS SNI](https://img.shields.io/badge/TLS%20SNI-Classification-6A5ACD?style=for-the-badge&logoColor=white)
+![C++17](https://img.shields.io/badge/C%2B%2B17-00599C?style=for-the-badge&logo=cplusplus&logoColor=white)
+![CMake](https://img.shields.io/badge/CMake-064F8C?style=for-the-badge&logo=cmake&logoColor=white)
+![Wireshark PCAP](https://img.shields.io/badge/Wireshark%20PCAP-1679A7?style=for-the-badge&logo=wireshark&logoColor=white)
+![GitHub Actions](https://img.shields.io/badge/GitHub%20Actions-2088FF?style=for-the-badge&logo=githubactions&logoColor=white)
 
 </div>
 
