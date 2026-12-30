@@ -1,6 +1,19 @@
-# DPI Engine
+<div align="center">
 
-A C++17 packet analyzer that rebuilds TCP and UDP flows from PCAP captures and classifies traffic by TLS SNI and HTTP Host.
+# DPI Engine - Multithreaded C++17 Packet Analyzer
+
+**A C++17 deep packet inspection engine that rebuilds TCP and UDP flows from PCAP captures and classifies traffic by TLS SNI and HTTP Host**
+
+![C++17](https://img.shields.io/badge/C%2B%2B17-Engine-00599C?style=for-the-badge&logo=cplusplus&logoColor=white)
+![CMake](https://img.shields.io/badge/CMake-Build-064F8C?style=for-the-badge&logo=cmake&logoColor=white)
+![PCAP](https://img.shields.io/badge/PCAP-Flow%20Parser-4B8BBE?style=for-the-badge&logoColor=white)
+![TLS SNI](https://img.shields.io/badge/TLS%20SNI-Classification-6A5ACD?style=for-the-badge&logoColor=white)
+
+</div>
+
+---
+
+![DPI Engine System Architecture](DPI-Engine.jpg)
 
 ![DPI Engine terminal output: packets read, forwarded, and dispatched per thread](dpi-engine.png)
 
